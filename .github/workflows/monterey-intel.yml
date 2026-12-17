@@ -1,0 +1,42 @@
+name: Intel macOS Monterey
+
+on:
+  push:
+    tags: ['monterey-intel-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '16'
+      - name: Build and verify the Intel disk image
+        run: bash scripts/monterey/build.sh
+      - name: Generate an image with the bundled Intel backend
+        shell: bash
+        run: |
+          model="$RUNNER_TEMP/sd-v1-5_fp16.tdict"
+          curl --fail --location --retry 2 --silent --show-error \
+            https://huggingface.co/divamgupta/stable_diffusion_mps/resolve/main/sd-v1-5_fp16.tdict \
+            --output "$model"
+          test "$(md5 -q "$model")" = a36c79b8edb4b21b75e50d5834d1f4ae
+          python3 scripts/monterey/smoke.py electron_app/dist_electron/mac/DiffusionBee.app "$model"
+      - name: Publish the disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          version="$(node -p 'require("./electron_app/package.json").version')"
+          dmg="DiffusionBee-Monterey-Intel-$version.dmg"
+          cd electron_app/dist_electron
+          shasum -a 256 "$dmg" > "$dmg.sha256"
+          gh release create "$GITHUB_REF_NAME" "$dmg" "$dmg.sha256" \
+            --verify-tag --prerelease \
+            --title "DiffusionBee $version for Intel macOS Monterey" \
+            --notes-file ../../docs/Monterey-Intel.md

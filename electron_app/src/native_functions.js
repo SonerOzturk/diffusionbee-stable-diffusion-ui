@@ -1,7 +1,7 @@
 import { ipcMain, dialog, clipboard } from 'electron'
 import { app , screen } from 'electron'
 import settings from 'electron-settings';
-import { hasBundledWindowsBackend, startWindowsBackend } from './windows_backend';
+import { hasBundledPythonBackend, startBundledPythonBackend } from './bundled_backend';
 
 const path = require('path');
 
@@ -448,7 +448,7 @@ function run_realesrgan(input_path , cb ){
     const path = require('path');
     const out_path = path.join(require('os').tmpdir(), Math.random() + ".png");
     const fs = require('fs');
-    const bin_path = process.env.REALESRGAN_BIN || (hasBundledWindowsBackend()
+    const bin_path = process.env.REALESRGAN_BIN || (is_windows && app.isPackaged
         ? path.join(process.resourcesPath, 'core', 'realesrgan', 'realesrgan-ncnn-vulkan.exe')
         : path.join(path.dirname(__dirname), 'core', 'realesrgan_ncnn_macos'));
     const weights_path = path.join(path.dirname(bin_path), 'models');
@@ -494,8 +494,8 @@ function add_custom_pytorch_models(pytorch_model_path, model_name, convert_param
     
     let out_path =  path.join(homedir , ".diffusionbee" , "imported_models" , model_name+".tdict" );
     let proc;
-    if (hasBundledWindowsBackend()) {
-        proc = startWindowsBackend(['convert_model', pytorch_model_path, out_path]);
+    if (hasBundledPythonBackend()) {
+        proc = startBundledPythonBackend(['convert_model', pytorch_model_path, out_path]);
     } else if (fs.existsSync(script_path)) {
         proc = require('child_process').spawn( "python3"  , [ script_path ,  "convert_model" ,  pytorch_model_path , out_path ]);
     } else {

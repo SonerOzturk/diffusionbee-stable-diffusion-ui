@@ -6,7 +6,9 @@ try {
 }
 
 const windowsCore = process.env.WINDOWS_CORE_PATH;
-const windowsElectronDist = process.env.WINDOWS_ELECTRON_DIST;
+const montereyCore = process.env.MONTEREY_CORE_PATH;
+const electronDist = process.env.MONTEREY_ELECTRON_DIST || process.env.WINDOWS_ELECTRON_DIST;
+const macMinimumVersion = montereyCore ? "12.3.1" : (build_config.min_os_version || "12.6.0");
 
 module.exports = {
     
@@ -19,12 +21,13 @@ module.exports = {
             builderOptions: {
                 appId: 'com.diffusionbee.diffusionbee',
                 artifactName: windowsCore ? "DiffusionBee-Windows-x64-${version}.${ext}" :
-                    "DiffusionBee"+(build_config.build_name||"")+"-${version}.${ext}",
+                    montereyCore ? "DiffusionBee-Monterey-Intel-${version}.${ext}" :
+                        "DiffusionBee"+(build_config.build_name||"")+"-${version}.${ext}",
 
-                ...(windowsCore ? {} : { afterSign: "./afterSignHook.js" }),
-                ...(windowsElectronDist ? { electronDist: windowsElectronDist } : {}),
+                ...(windowsCore || montereyCore ? {} : { afterSign: "./afterSignHook.js" }),
+                ...(electronDist ? { electronDist } : {}),
                 "extraResources": [{
-                    "from": windowsCore || process.env.BACKEND_BUILD_PATH ,
+                    "from": windowsCore || montereyCore || process.env.BACKEND_BUILD_PATH ,
                     "to": "core",
                     "filter": [
                         "**/*"
@@ -33,18 +36,20 @@ module.exports = {
 
                 ...(windowsCore ? {} : { "mac": {
                     "icon" : "build/Icon-1024.png" , 
-                    "hardenedRuntime": true,
-                    "entitlements": "build/entitlements.mac.plist",
-                    "entitlementsInherit": "build/entitlements.mac.plist",
-                    "minimumSystemVersion": build_config.min_os_version || "12.6.0",
+                    ...(montereyCore ? { identity: null, hardenedRuntime: false } : {
+                        "hardenedRuntime": true,
+                        "entitlements": "build/entitlements.mac.plist",
+                        "entitlementsInherit": "build/entitlements.mac.plist"
+                    }),
+                    "minimumSystemVersion": macMinimumVersion,
                     "extendInfo": {
-                        "LSMinimumSystemVersion": build_config.min_os_version || "12.6.0"
+                        "LSMinimumSystemVersion": macMinimumVersion
                     } , 
                     
                     "target": {
-                        "target": "dmg",
+                        "target": montereyCore ? "dir" : "dmg",
                         "arch": [
-                            process.env.BUILD_ARCH  //'arm64' , 'x64'
+                            montereyCore ? "x64" : process.env.BUILD_ARCH
                         ]
                     }
                 } }),

@@ -1,5 +1,5 @@
 import { ipcMain, dialog, app } from 'electron'
-import { hasBundledWindowsBackend, startWindowsBackend } from './windows_backend'
+import { hasBundledPythonBackend, startBundledPythonBackend } from './bundled_backend'
 
 var win;
 var python;
@@ -20,8 +20,8 @@ function start_bridge() {
 
     let script_path = process.env.PY_SCRIPT || "../backends/stable_diffusion/diffusionbee_backend.py"; 
     let bin_path =  process.env.BIN_PATH;
-    if (hasBundledWindowsBackend()) {
-        python = startWindowsBackend();
+    if (hasBundledPythonBackend()) {
+        python = startBundledPythonBackend();
     }
     else if(bin_path && (fs.existsSync(script_path))){
         python = require('child_process').spawn( bin_path );
