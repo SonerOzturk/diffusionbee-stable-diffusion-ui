@@ -14,9 +14,6 @@ import settings from 'electron-settings';
 import { start_bridge, bind_window_bridge } from './bridge.js'
 import { bind_window_native_functions } from "./native_functions.js"
 
-start_bridge();
-
-
 let is_windows = process.platform.startsWith('win');
 
 const path = require('path');
@@ -151,9 +148,10 @@ app.on('ready', async () => {
 	console.log(win);
 	bind_window_bridge(win);
 
-	win.webContents.on('did-finish-load', function() {
+	win.webContents.once('did-finish-load', function() {
 
 		bind_window_native_functions(win);
+		start_bridge();
 	});
 
 })

@@ -1,0 +1,32 @@
+name: Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-x64]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '16'
+      - name: Build installer
+        shell: bash
+        run: bash scripts/windows/build.sh
+      - name: Check bundled backend startup
+        run: python scripts/windows/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiffusionBee-Windows-x64
+          path: electron_app/dist_electron/DiffusionBee-Windows-x64-*.exe
+          if-no-files-found: error

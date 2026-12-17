@@ -1,4 +1,5 @@
 import { ipcMain, dialog, app } from 'electron'
+import { hasBundledWindowsBackend, startWindowsBackend } from './windows_backend'
 
 var win;
 var python;
@@ -19,7 +20,10 @@ function start_bridge() {
 
     let script_path = process.env.PY_SCRIPT || "../backends/stable_diffusion/diffusionbee_backend.py"; 
     let bin_path =  process.env.BIN_PATH;
-    if(bin_path && (fs.existsSync(script_path))){
+    if (hasBundledWindowsBackend()) {
+        python = startWindowsBackend();
+    }
+    else if(bin_path && (fs.existsSync(script_path))){
         python = require('child_process').spawn( bin_path );
     }
     else if (fs.existsSync(script_path)) {
@@ -33,6 +37,10 @@ function start_bridge() {
     
    
     python.stdin.setEncoding('utf-8');
+    python.stdout.setEncoding('utf-8');
+    python.on('error', error => {
+        last_few_err = error.message;
+    });
 
     python.stdout.on('data', function(data) {
         console.log("Python response: ", data.toString('utf8'));
@@ -49,7 +57,7 @@ function start_bridge() {
 
             py_buffer += data.toString('utf8');
 
-            let splitted = py_buffer.split("\n")
+            let splitted = py_buffer.split(/\r?\n/)
 
             if( splitted.length > 1 ){
                 for (var i = 0; i < splitted.length -1 ; i++) {

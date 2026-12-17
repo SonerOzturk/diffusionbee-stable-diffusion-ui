@@ -1,6 +1,7 @@
 import { ipcMain, dialog, clipboard } from 'electron'
 import { app , screen } from 'electron'
 import settings from 'electron-settings';
+import { hasBundledWindowsBackend, startWindowsBackend } from './windows_backend';
 
 const path = require('path');
 
@@ -355,7 +356,7 @@ ipcMain.on('save_b64_image', (event, b64_str, save_to_tmp ) => {
     }
 
     if(save_to_tmp){
-        save_dir = "/tmp/"
+        save_dir = require('os').tmpdir()
     } else {
         save_dir = path.join(save_dir , "inp_images")
     }
@@ -445,11 +446,14 @@ ipcMain.on('delete_file', (event, fpath) => {
 
 function run_realesrgan(input_path , cb ){
     const path = require('path');
-    let out_path = "/tmp/"+Math.random()+".png";
+    const out_path = path.join(require('os').tmpdir(), Math.random() + ".png");
     const fs = require('fs');
-    let bin_path =  process.env.REALESRGAN_BIN || path.join(path.dirname(__dirname), 'core' , 'realesrgan_ncnn_macos' );
-    let weights_path = bin_path.replaceAll("realesrgan_ncnn_macos" , "models") + "/";
-    let proc = require('child_process').spawn( bin_path  , ['-m' , weights_path , '-i' , input_path , '-o' , out_path ]);
+    const bin_path = process.env.REALESRGAN_BIN || (hasBundledWindowsBackend()
+        ? path.join(process.resourcesPath, 'core', 'realesrgan', 'realesrgan-ncnn-vulkan.exe')
+        : path.join(path.dirname(__dirname), 'core', 'realesrgan_ncnn_macos'));
+    const weights_path = path.join(path.dirname(bin_path), 'models');
+    let proc = require('child_process').spawn( bin_path  , ['-m' , weights_path , '-i' , input_path , '-o' , out_path ], { windowsHide: true });
+    proc.on('error', error => console.error(error));
 
     console.log([bin_path , '-m' , weights_path , '-i' , input_path , '-o' , out_path ])
 
@@ -490,7 +494,9 @@ function add_custom_pytorch_models(pytorch_model_path, model_name, convert_param
     
     let out_path =  path.join(homedir , ".diffusionbee" , "imported_models" , model_name+".tdict" );
     let proc;
-    if (fs.existsSync(script_path)) {
+    if (hasBundledWindowsBackend()) {
+        proc = startWindowsBackend(['convert_model', pytorch_model_path, out_path]);
+    } else if (fs.existsSync(script_path)) {
         proc = require('child_process').spawn( "python3"  , [ script_path ,  "convert_model" ,  pytorch_model_path , out_path ]);
     } else {
         let bin_path =  path.join(path.dirname(__dirname), 'core' , 'diffusionbee_backend' );
@@ -501,6 +507,9 @@ function add_custom_pytorch_models(pytorch_model_path, model_name, convert_param
     
     let errors = ""
     let std_out_all = ""
+    proc.on('error', error => {
+        errors += error.message;
+    });
 
     proc.stderr.on('data', (data) => {
         console.error(`sr stderr: ${data}`);

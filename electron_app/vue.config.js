@@ -5,6 +5,8 @@ try {
     var build_config = {}
 }
 
+const windowsCore = process.env.WINDOWS_CORE_PATH;
+const windowsElectronDist = process.env.WINDOWS_ELECTRON_DIST;
 
 module.exports = {
     
@@ -16,18 +18,20 @@ module.exports = {
             // preload: { preload: 'src/preload.js', otherPreload: 'src/preload2.js' }
             builderOptions: {
                 appId: 'com.diffusionbee.diffusionbee',
-                artifactName: "DiffusionBee"+(build_config.build_name||"")+"-${version}.${ext}",
+                artifactName: windowsCore ? "DiffusionBee-Windows-x64-${version}.${ext}" :
+                    "DiffusionBee"+(build_config.build_name||"")+"-${version}.${ext}",
 
-                afterSign: "./afterSignHook.js",
+                ...(windowsCore ? {} : { afterSign: "./afterSignHook.js" }),
+                ...(windowsElectronDist ? { electronDist: windowsElectronDist } : {}),
                 "extraResources": [{
-                    "from": process.env.BACKEND_BUILD_PATH , 
+                    "from": windowsCore || process.env.BACKEND_BUILD_PATH ,
                     "to": "core",
                     "filter": [
                         "**/*"
                     ]
                 }], // access via path.join(path.dirname(__dirname), 'liner_core' );
 
-                "mac": {
+                ...(windowsCore ? {} : { "mac": {
                     "icon" : "build/Icon-1024.png" , 
                     "hardenedRuntime": true,
                     "entitlements": "build/entitlements.mac.plist",
@@ -43,14 +47,15 @@ module.exports = {
                             process.env.BUILD_ARCH  //'arm64' , 'x64'
                         ]
                     }
-                },
+                } }),
 
                 "win": {
                     "icon" : "build/Icon-1024.png" , 
+                    ...(windowsCore ? { signAndEditExecutable: false } : {}),
                     "target": {
-                        "target": "NSIS",
+                        "target": "nsis",
                         "arch": [
-                            process.arch   
+                            windowsCore ? "x64" : process.arch
                         ]
                     }
                 }
