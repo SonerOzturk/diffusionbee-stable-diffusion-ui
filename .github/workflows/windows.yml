@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [windows-x64]
+    paths:
+      - backends/**
+      - electron_app/**
+      - scripts/windows/**
 
 permissions:
   contents: read

@@ -1,0 +1,59 @@
+name: Publish Windows installer
+
+on:
+  push:
+    tags: ['windows-x64-v*']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find verified build for these sources
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow windows.yml \
+              --branch windows-x64 --status success --limit 1 \
+              --json databaseId,headSha --jq '.[0] | [.databaseId,.headSha] | @tsv')
+          read -r run_id build_sha <<< "$run"
+          test -n "$run_id"
+          test -n "$build_sha"
+          git diff --exit-code "$build_sha" "$GITHUB_SHA" -- backends electron_app scripts/windows
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: DiffusionBee-Windows-x64
+          path: installer
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.build.outputs.run_id }}
+      - name: Publish the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd installer
+          shopt -s nullglob
+          files=(DiffusionBee-Windows-x64-*.exe)
+          test "${#files[@]}" -eq 1
+          exe=${files[0]}
+          sha256sum "$exe" > "$exe.sha256"
+          cat > release-notes.md <<'EOF'
+          Windows 10 ve 11 (64 bit) için DiffusionBee topluluk derlemesi. Kurulum
+          için aşağıdaki `.exe` dosyasını indir.
+
+          - Stable Diffusion 1.x ve 2.x, AVX destekli Intel veya AMD işlemcide çalışır.
+          - Varsayılan SD 1.5 modeli ilk üretimde yaklaşık 2,44 GB indirilir.
+          - İndirilen modeller `%USERPROFILE%\.diffusionbee\downloaded_assets` klasörüne kaydedilir.
+          - Kurulum dosyası imzasızdır.
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$exe" "$exe.sha256" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+              --title "DiffusionBee ${GITHUB_REF_NAME#windows-x64-v} for Windows x64" \
+              --notes-file release-notes.md
