@@ -25,7 +25,8 @@ download_verified() {
     local url="$2"
     local checksum="$3"
 
-    if ! printf '%s  %s\n' "$checksum" "$destination" | sha256sum --check --status; then
+    if [[ ! -f "$destination" ]] ||
+        ! printf '%s  %s\n' "$checksum" "$destination" | sha256sum --check --status; then
         curl --fail --location --retry 2 --silent --show-error "$url" --output "$destination"
     fi
     printf '%s  %s\n' "$checksum" "$destination" | sha256sum --check
@@ -41,7 +42,7 @@ download_verified "$dist/electron-v13.6.9-win32-x64.zip" \
     https://github.com/electron/electron/releases/download/v13.6.9/electron-v13.6.9-win32-x64.zip \
     b8dfd2395a685e335484fce1b18bfd5c5481c3ea97a6d6becbffd8beabb658e3
 
-unzip -qo "$build_dir/python.zip" -d "$core/python"
+"$python_cmd" -m zipfile -e "$build_dir/python.zip" "$core/python"
 printf '%s\n' python310.zip . Lib/site-packages ../backends/stable_diffusion 'import site' \
     > "$core/python/python310._pth"
 "$python_cmd" -m pip install --platform win_amd64 --implementation cp --python-version 3.10.11 \
@@ -49,8 +50,16 @@ printf '%s\n' python310.zip . Lib/site-packages ../backends/stable_diffusion 'im
     --target "$core/python/Lib/site-packages" -r "$repo/scripts/windows/requirements.txt"
 cp -R "$repo/backends/stable_diffusion" "$repo/backends/stable_diffusion_tf_models" \
     "$repo/backends/model_converter" "$core/backends/"
-unzip -qo "$build_dir/realesrgan.zip" 'realesrgan-ncnn-vulkan.exe' 'vcomp140.dll' \
-    'models/*' 'README_windows.md' -d "$core/realesrgan"
+"$python_cmd" - "$build_dir/realesrgan.zip" "$core/realesrgan" <<'PY'
+import sys
+from zipfile import ZipFile
+
+archive_path, destination = sys.argv[1:]
+with ZipFile(archive_path) as archive:
+    files = ["realesrgan-ncnn-vulkan.exe", "vcomp140.dll", "README_windows.md"]
+    files.extend(name for name in archive.namelist() if name.startswith("models/"))
+    archive.extractall(destination, files)
+PY
 
 cd "$repo/electron_app"
 npm ci --ignore-scripts --no-audit --no-fund

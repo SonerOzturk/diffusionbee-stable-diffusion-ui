@@ -13,9 +13,9 @@ approximately 2.44 GB. Real-ESRGAN upscaling requires a Vulkan-capable GPU.
 The installer is unsigned. TensorFlow may require the current
 [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
-To build the installer from source, run `bash scripts/windows/build.sh` with
-Node.js 16, Python 3.10 or newer with pip, curl, and unzip. On Windows, run
-the script in Git Bash. The installer is written to
+To build the installer from source, run `bash scripts/windows/build.sh` in Git
+Bash on Windows with Node.js 16, Python 3.10 or newer with pip, and curl.
+On Linux, electron-builder additionally needs Wine. The installer is written to
 `electron_app/dist_electron/`. The GitHub Actions workflow also verifies that
 the bundled Windows backend reaches its ready state.
 
